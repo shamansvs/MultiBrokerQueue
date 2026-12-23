@@ -96,10 +96,14 @@ Important settings:
 The configuration loader currently reads settings for all brokers.
 Keep the other broker settings when creating an external configuration.
 
-The current RabbitMQ and Artemis password property names are
-`rabbitmq.passwordd` and `activemq.passwordd`.
+Use `rabbitmq.password` and `activemq.password` in an external
+configuration when providing credentials explicitly. The legacy
+`rabbitmq.passwordd` and `activemq.passwordd` names still work.
+If both names are set, the corrected name takes precedence.
 
-Do not commit real credentials.
+When the username or password properties are omitted, the application uses
+`RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS`, `ARTEMIS_USER` and
+`ARTEMIS_PASSWORD` from the process environment. Keep real credentials out of Git.
 
 ### Kafka
 
@@ -130,11 +134,37 @@ No access keys are embedded in the application.
 
 ## Local brokers
 
-Start the brokers:
+For a fresh local broker instance, create an ignored `.env` file with
+unique development credentials. This example creates it only if it is absent:
 
 ```bash
-docker compose up -d
+if [ ! -e .env ]; then
+  (
+    umask 077
+    {
+      printf 'RABBITMQ_DEFAULT_USER=%s\n' 'local-rabbitmq'
+      printf 'RABBITMQ_DEFAULT_PASS=%s\n' "$(openssl rand -hex 24)"
+      printf 'ARTEMIS_USER=%s\n' 'local-artemis'
+      printf 'ARTEMIS_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+    } > .env
+  )
+fi
+
+set -a
+. ./.env
+set +a
+
+docker compose config -q
+docker compose up -d --wait --wait-timeout 180
 ```
+
+For an existing broker instance, use its existing credentials in `.env`.
+Initialization credentials are used when creating a fresh broker instance.
+
+The optional `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`, `ARTEMIS_PORT`,
+`ARTEMIS_MANAGEMENT_PORT` and `KAFKA_PORT` environment variables override
+the default published ports. The integration tests use the same broker
+port and credential environment variables as Compose.
 
 Select the required broker in your external configuration.
 
@@ -157,15 +187,17 @@ mvn test
 
 Broker integration tests are skipped unless explicitly enabled.
 
-Start the local brokers, then run the full local test suite and package the JAR:
+Export the credentials from `.env` as shown above, start the local brokers,
+then run the full local test suite and package the JAR:
 
 ```bash
-docker compose up -d
+docker compose up -d --wait --wait-timeout 180
 
 RUN_RABBITMQ_TESTS=true \
 RUN_ARTEMIS_TESTS=true \
 RUN_KAFKA_TESTS=true \
 mvn clean verify
+python3 scripts/check-integration-reports.py
 ```
 
 SQS unit tests use Mockito and do not contact AWS.
@@ -179,12 +211,14 @@ and manual dispatch.
 The active build job:
 
 - Sets up Java 21.
-- Runs `mvn clean verify`.
+- Generates masked, temporary credentials for the broker containers.
+- Starts RabbitMQ, ActiveMQ Artemis and Kafka with Docker Compose and waits for their health checks.
+- Runs `mvn clean verify` with all three integration test flags enabled.
+- Requires all 11 broker integration tests to pass without skips.
 - Uploads test reports.
+- Uploads sanitized Compose diagnostics when the build fails.
 - Uploads the executable JAR.
-
-The default CI job does not start the external brokers,
-so their integration tests are skipped.
+- Stops the CI broker containers.
 
 ## AWS deployment demonstration
 

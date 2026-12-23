@@ -1,5 +1,6 @@
 package com.vitalii.multibroker.broker.kafka;
 
+import com.vitalii.multibroker.broker.IntegrationBrokerConfig;
 import com.vitalii.multibroker.broker.QueueMessageHandler;
 import com.vitalii.multibroker.model.PojoMessage;
 import com.vitalii.multibroker.model.PoisonPill;
@@ -29,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "RUN_KAFKA_TESTS", matches = "true")
 class KafkaBrokerTest {
-    private static final String BOOTSTRAP_SERVERS = "localhost:9092";
+    private static final String BOOTSTRAP_SERVERS = IntegrationBrokerConfig.kafkaBootstrapServers();
 
     private final String topicName = "test-pojo-" + UUID.randomUUID();
     private final String groupId = "test-consumers-" + UUID.randomUUID();

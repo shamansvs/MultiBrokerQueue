@@ -7,6 +7,7 @@ import com.vitalii.multibroker.broker.rabbitmq.RabbitMqConfig;
 import com.vitalii.multibroker.broker.sqs.SqsConfig;
 
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Properties;
 
 public record AppConfig(
@@ -44,6 +45,10 @@ public record AppConfig(
     }
 
     static AppConfig fromProperties(Properties properties) {
+        return fromProperties(properties, System.getenv());
+    }
+
+    static AppConfig fromProperties(Properties properties, Map<String, String> environment) {
         return new AppConfig(
                 properties.getProperty("broker.type"),
                 properties.getProperty("queue.name"),
@@ -54,13 +59,17 @@ public record AppConfig(
                 new RabbitMqConfig(
                         properties.getProperty("rabbitmq.host"),
                         Integer.parseInt(properties.getProperty("rabbitmq.port")),
-                        properties.getProperty("rabbitmq.username"),
-                        properties.getProperty("rabbitmq.passwordd")),
+                        properties.getProperty("rabbitmq.username",
+                                environment.getOrDefault("RABBITMQ_DEFAULT_USER", "guest")),
+                        properties.getProperty("rabbitmq.password",
+                                properties.getProperty("rabbitmq.passwordd", environment.get("RABBITMQ_DEFAULT_PASS")))),
                 new ActiveMqConfig(
                         properties.getProperty("activemq.host"),
                         Integer.parseInt(properties.getProperty("activemq.port")),
-                        properties.getProperty("activemq.username"),
-                        properties.getProperty("activemq.passwordd")),
+                        properties.getProperty("activemq.username",
+                                environment.getOrDefault("ARTEMIS_USER", "artemis")),
+                        properties.getProperty("activemq.password",
+                                properties.getProperty("activemq.passwordd", environment.get("ARTEMIS_PASSWORD")))),
                 new KafkaConfig(
                         properties.getProperty("kafka.bootstrap.servers"),
                         properties.getProperty("kafka.group.id"),

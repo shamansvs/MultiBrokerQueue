@@ -17,6 +17,7 @@ build/
 out/
 *.csv
 /application.properties
+/.env
 
 ### Eclipse ###
 .apt_generated

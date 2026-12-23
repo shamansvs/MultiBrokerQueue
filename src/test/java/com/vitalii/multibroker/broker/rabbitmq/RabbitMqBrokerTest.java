@@ -2,6 +2,7 @@ package com.vitalii.multibroker.broker.rabbitmq;
 
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
+import com.vitalii.multibroker.broker.IntegrationBrokerConfig;
 import com.vitalii.multibroker.broker.QueueMessageHandler;
 import com.vitalii.multibroker.model.PoisonPill;
 import com.vitalii.multibroker.model.PojoMessage;
@@ -31,7 +32,7 @@ class RabbitMqBrokerTest {
 
     private final String queueName = "test-rabbit-" + UUID.randomUUID();
     private final RabbitMqConnectionProvider connectionProvider = new RabbitMqConnectionProvider(
-            new RabbitMqConfig("localhost", 5672, "guest", "guest"));
+            IntegrationBrokerConfig.rabbitmq());
 
     private ExecutorService adminExecutor;
     private Connection adminConnection;

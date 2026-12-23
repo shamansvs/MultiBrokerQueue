@@ -47,12 +47,12 @@ class MessageBrokerFactoryTest {
                         "localhost",
                         5672,
                         "guest",
-                        "guest"),
+                        null),
                 new ActiveMqConfig(
                         "localhost",
                         61616,
                         "artemis",
-                        "artemis"),
+                        null),
                 new KafkaConfig(
                         "localhost:9092",
                         "test-consumers",
