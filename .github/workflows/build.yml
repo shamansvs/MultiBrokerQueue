@@ -29,11 +29,63 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: Generate broker credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          rabbitmq_password="$(openssl rand -hex 24)"
+          artemis_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$rabbitmq_password"
+          echo "::add-mask::$artemis_password"
+          {
+            printf 'RABBITMQ_DEFAULT_USER=%s\n' 'ci-rabbitmq'
+            printf 'RABBITMQ_DEFAULT_PASS=%s\n' "$rabbitmq_password"
+            printf 'ARTEMIS_USER=%s\n' 'ci-artemis'
+            printf 'ARTEMIS_PASSWORD=%s\n' "$artemis_password"
+          } >> "$GITHUB_ENV"
+
+      - name: Start and wait for brokers
+        run: |
+          docker compose config -q
+          docker compose up -d --wait --wait-timeout 180
+          docker compose ps
+
       - name: Run tests and build JAR
+        env:
+          RUN_RABBITMQ_TESTS: 'true'
+          RUN_ARTEMIS_TESTS: 'true'
+          RUN_KAFKA_TESTS: 'true'
         run: mvn --batch-mode --no-transfer-progress clean verify
 
-      - name: Upload test reports
+      - name: Verify integration test reports
+        run: python3 scripts/check-integration-reports.py
+
+      - name: Redact broker credentials from test reports
+        id: redact_reports
         if: ${{ always() }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          secrets = [
+              os.environ[key].encode()
+              for key in ("RABBITMQ_DEFAULT_PASS", "ARTEMIS_PASSWORD")
+              if os.environ.get(key)
+          ]
+          for report in Path("target/surefire-reports").rglob("*"):
+              if report.is_file():
+                  original = report.read_bytes()
+                  sanitized = original
+                  for secret in secrets:
+                      sanitized = sanitized.replace(secret, b"[REDACTED]")
+                  if sanitized != original:
+                      report.write_bytes(sanitized)
+          PY
+
+      - name: Upload test reports
+        if: ${{ always() && steps.redact_reports.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
@@ -48,6 +100,40 @@ jobs:
           path: target/MultiBrokerQueue-*.jar
           if-no-files-found: error
           retention-days: 7
+
+      - name: Collect broker diagnostics
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          mkdir -p target/ci-diagnostics
+          redact() {
+            python3 -c '
+          import os
+          import sys
+          for line in sys.stdin:
+              for key in ("RABBITMQ_DEFAULT_PASS", "ARTEMIS_PASSWORD"):
+                  value = os.environ.get(key)
+                  if value:
+                      line = line.replace(value, "[REDACTED]")
+              print(line, end="")
+          '
+          }
+          docker compose ps -a 2>&1 | redact > target/ci-diagnostics/compose-ps.txt || true
+          docker compose logs --no-color 2>&1 | redact > target/ci-diagnostics/compose.log || true
+
+      - name: Upload broker diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: broker-diagnostics
+          path: target/ci-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Stop brokers
+        if: ${{ always() }}
+        continue-on-error: true
+        run: docker compose stop
 
   upload-to-s3:
     name: Upload JAR to S3

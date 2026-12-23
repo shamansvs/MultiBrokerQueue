@@ -16,6 +16,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -79,6 +80,36 @@ class AppConfigTest {
                 () -> assertEquals(new InMemoryConfig(10_000, 30),
                         config.inMemoryConfig())
         );
+    }
+
+    @Test
+    void shouldPreferCorrectPasswordPropertiesOverLegacyAliases() {
+        properties.setProperty("rabbitmq.password", "new-rabbit-fixture");
+        properties.setProperty("activemq.password", "new-artemis-fixture");
+
+        AppConfig config = AppConfig.fromProperties(properties);
+
+        assertEquals("new-rabbit-fixture", config.rabbitMqConfig().password());
+        assertEquals("new-artemis-fixture", config.activeMqConfig().password());
+    }
+
+    @Test
+    void shouldUseComposeCredentialsWhenPropertiesAreOmitted() {
+        properties.remove("rabbitmq.username");
+        properties.remove("rabbitmq.passwordd");
+        properties.remove("activemq.username");
+        properties.remove("activemq.passwordd");
+
+        AppConfig config = AppConfig.fromProperties(properties, Map.of(
+                "RABBITMQ_DEFAULT_USER", "rabbit-fixture-user",
+                "RABBITMQ_DEFAULT_PASS", "rabbit-fixture-password",
+                "ARTEMIS_USER", "artemis-fixture-user",
+                "ARTEMIS_PASSWORD", "artemis-fixture-password"));
+
+        assertEquals(new RabbitMqConfig("localhost", 5672, "rabbit-fixture-user",
+                "rabbit-fixture-password"), config.rabbitMqConfig());
+        assertEquals(new ActiveMqConfig("localhost", 61616, "artemis-fixture-user",
+                "artemis-fixture-password"), config.activeMqConfig());
     }
 
     @ParameterizedTest

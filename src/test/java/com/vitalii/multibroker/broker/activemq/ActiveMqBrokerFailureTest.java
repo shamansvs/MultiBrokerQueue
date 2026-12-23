@@ -1,5 +1,6 @@
 package com.vitalii.multibroker.broker.activemq;
 
+import com.vitalii.multibroker.broker.IntegrationBrokerConfig;
 import com.vitalii.multibroker.broker.QueueMessageHandler;
 import com.vitalii.multibroker.model.PojoMessage;
 import com.vitalii.multibroker.model.PoisonPill;
@@ -21,13 +22,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "RUN_ARTEMIS_TESTS", matches = "true")
 class ActiveMqBrokerFailureTest {
-    private static final ActiveMqConfig CONFIG = new ActiveMqConfig(
-            "localhost",
-            61616,
-            "artemis",
-            "artemis"
-    );
-
     @Test
     void shouldRedeliverMessageAfterProcessingFailure() throws InterruptedException {
         String queueName = "test-redelivery-" + UUID.randomUUID();
@@ -98,6 +92,7 @@ class ActiveMqBrokerFailureTest {
     }
 
     private ActiveMqBroker createBroker() {
-        return new ActiveMqBroker(new ActiveMqConnectionProvider(CONFIG), new JsonQueueMessageSerializer());
+        return new ActiveMqBroker(new ActiveMqConnectionProvider(IntegrationBrokerConfig.artemis()),
+                new JsonQueueMessageSerializer());
     }
 }

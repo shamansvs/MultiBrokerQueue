@@ -1,5 +1,6 @@
 package com.vitalii.multibroker.broker.activemq;
 
+import com.vitalii.multibroker.broker.IntegrationBrokerConfig;
 import com.vitalii.multibroker.broker.QueueMessageHandler;
 import com.vitalii.multibroker.model.PoisonPill;
 import com.vitalii.multibroker.model.PojoMessage;
@@ -26,12 +27,7 @@ class ActiveMqBrokerTest {
 
     @Test
     void shouldDeliverMessageAndPoisonPill() throws InterruptedException {
-        ActiveMqConfig config = new ActiveMqConfig(
-                "localhost",
-                61616,
-                "artemis",
-                "artemis"
-        );
+        ActiveMqConfig config = IntegrationBrokerConfig.artemis();
         String queueName = "test-pojo-" + UUID.randomUUID();
 
         PojoMessage message = new PojoMessage(
@@ -80,12 +76,7 @@ class ActiveMqBrokerTest {
         int consumersCount = 3;
         int messagesCount = 7;
 
-        ActiveMqConfig config = new ActiveMqConfig(
-                "localhost",
-                61616,
-                "artemis",
-                "artemis"
-        );
+        ActiveMqConfig config = IntegrationBrokerConfig.artemis();
 
         String queueName = "test-multiple-consumers-" + UUID.randomUUID();
         LocalDateTime createdAt = LocalDateTime.of(2026, Month.JANUARY, 15, 10, 30);
@@ -169,12 +160,7 @@ class ActiveMqBrokerTest {
     @Test
     void shouldWaitForActiveHandlerBeforeClosing() {
         assertTimeoutPreemptively(Duration.ofSeconds(20), () -> {
-            ActiveMqConfig config = new ActiveMqConfig(
-                    "localhost",
-                    61616,
-                    "artemis",
-                    "artemis"
-            );
+            ActiveMqConfig config = IntegrationBrokerConfig.artemis();
             String queueName = "test-close-" + UUID.randomUUID();
             CountDownLatch handlerStarted = new CountDownLatch(1);
             CountDownLatch allowHandlerToFinish = new CountDownLatch(1);
